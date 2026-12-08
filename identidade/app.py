@@ -41,11 +41,12 @@ def init_db():
             )
             """
         )
-        # Seed dos 3 perfis com os mesmos IDs do script gerar_token.py (1, 2 e 3)
         usuarios_seed = [
             (1, "Carlos Admin", "admin@ifnmg.edu.br", generate_password_hash("121345"), "admin"),
             (2, "André Organizador", "andre@ifnmg.edu.br", generate_password_hash("andrezinho"), "organizador"),
             (3, "Eric", "eric@ifnmg.edu.br", generate_password_hash("80028922"), "participante"),
+            (4, "Ana Palestrante", "ana@exemplo.com", generate_password_hash("ana12345"), "participante"),
+            (5, "Pâmella", "pamella@ifnmg.edu.br", generate_password_hash("pamella123"), "participante"),
         ]
         conn.executemany(
             """
@@ -188,34 +189,90 @@ def criar_usuario():
 
 
 @app.get("/usuarios")
-@requer_papel("admin")
+@requer_papel("admin", "organizador")
 def listar_usuarios():
-    """
-    Lista todos os usuários cadastrados (apenas admin)
+    """Lista usuários ou busca por e-mail
     ---
     tags:
       - Usuários
     parameters:
-      - in: header
-        name: Authorization
+      - in: query
+        name: email
         type: string
-        required: true
-        description: Bearer <token>
+        required: false
     responses:
       200:
         description: Lista de usuários
-      401:
-        description: Token ausente ou inválido
       403:
-        description: Acesso restrito ao perfil admin
+        description: Acesso negado
     """
+    email = (request.args.get("email") or "").strip().lower()
+    if email:
+        with get_db() as conn:
+            rows = conn.execute(
+                "SELECT id, nome, email, papel FROM usuarios WHERE email = ?",
+                (email,),
+            ).fetchall()
+        return jsonify([dict(r) for r in rows]), 200
+
+    if g.usuario.get("papel") != "admin":
+        return jsonify({"erro": "Acesso negado"}), 403
+
     with get_db() as conn:
-        rows = conn.execute("SELECT id, nome, email, papel FROM usuarios ORDER BY id").fetchall()
+        rows = conn.execute("SELECT id, nome, email, papel FROM usuarios").fetchall()
+    return jsonify([dict(r) for r in rows]), 200
 
-    usuarios = [dict(row) for row in rows]
-    return jsonify(usuarios), 200
+@app.post("/auth/cadastro")
+def cadastro_publico():
+    """Cadastro público de participante
+    ---
+    tags:
+      - Autenticação
+    parameters:
+      - in: body
+        name: body
+        required: true
+        schema:
+          type: object
+          required: [nome, email, senha]
+          properties:
+            nome:
+              type: string
+            email:
+              type: string
+            senha:
+              type: string
+    responses:
+      201:
+        description: Participante cadastrado
+      400:
+        description: Dados inválidos ou senha curta
+      409:
+        description: E-mail já cadastrado
+    """
+    dados = request.get_json(silent=True) or {}
+    nome = (dados.get("nome") or "").strip()
+    email = (dados.get("email") or "").strip().lower()
+    senha = dados.get("senha") or ""
 
+    if not nome or not email or not senha:
+        return jsonify({"erro": "nome, email e senha são obrigatórios"}), 400
+    if len(senha) < 6:
+        return jsonify({"erro": "a senha deve ter pelo menos 6 caracteres"}), 400
 
+    senha_hash = generate_password_hash(senha)
+    try:
+        with get_db() as conn:
+            cur = conn.execute(
+                "INSERT INTO usuarios (nome, email, senha_hash, papel) VALUES (?, ?, ?, 'participante')",
+                (nome, email, senha_hash),
+            )
+            novo_id = cur.lastrowid
+    except sqlite3.IntegrityError:
+        return jsonify({"erro": "e-mail já cadastrado"}), 409
+
+    return jsonify({"id": novo_id, "nome": nome, "email": email, "papel": "participante"}), 201
+  
 init_db()
 
 if __name__ == "__main__":

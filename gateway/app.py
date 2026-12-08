@@ -15,7 +15,30 @@ URL_ORQUESTRADOR = os.getenv("URL_ORQUESTRADOR", "http://localhost:5003")
 URL_EVENTOS = os.getenv("URL_EVENTOS", "http://localhost:5004")
 URL_INSCRICOES = os.getenv("URL_INSCRICOES", "http://localhost:5005")
 URL_CERTIFICADOS = os.getenv("URL_CERTIFICADOS", "http://localhost:5006")
+URL_MATERIAIS = os.getenv("URL_MATERIAIS", "http://localhost:5007")
 
+def resolver_destino(path: str, method: str):
+    primeiro = path.split("/")[0]
+    if primeiro in ("auth", "usuarios"):
+        return URL_IDENTIDADE
+    if primeiro in ("eventos", "atividades"):
+        return URL_EVENTOS
+    if primeiro == "inscricoes" and path == "inscricoes" and method == "POST":
+        return URL_ORQUESTRADOR
+    if primeiro == "inscricoes":
+        return URL_INSCRICOES
+    if primeiro == "encerramentos":
+        return URL_ORQUESTRADOR
+    if primeiro == "certificados":
+        return URL_CERTIFICADOS
+    if primeiro == "materiais":
+        return URL_MATERIAIS
+    return None
+
+rota_publica = (
+    (request.method == "POST" and path in ("auth/login", "auth/cadastro"))
+    or (request.method == "GET" and path.startswith("certificados/validar/"))
+)
 
 def resolver_destino(path: str, method: str):
     if path == "auth" or path.startswith("auth/") or path == "usuarios" or path.startswith("usuarios/"):
