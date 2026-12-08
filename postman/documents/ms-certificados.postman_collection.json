@@ -1,0 +1,646 @@
+{
+  "info": {
+    "_postman_id": "6105767c-9f3b-46b4-8526-d217981ed69f",
+    "name": "ms-certificados",
+    "description": "Rotas do ms-certificados (contrato, secao 8). Rode na ordem: o primeiro pedido do lote guarda o codigo do Eric em {{codigo_eric}}. Os tokens saem de python scripts/gerar_token.py. Para passar pelo Gateway, troque url_certificados para http://localhost:5000.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "ms-certificados",
+      "item": [
+        {
+          "name": "lote",
+          "item": [
+            {
+              "name": "200 - emitir lote (Eric participante, Ana palestrante)",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{url_certificados}}/certificados/lote",
+                  "host": [
+                    "{{url_certificados}}"
+                  ],
+                  "path": [
+                    "certificados",
+                    "lote"
+                  ]
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{token_organizador}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"atividade_id\": 1,\n  \"atividade_titulo\": \"Introdução a DevOps\",\n  \"evento_titulo\": \"Semana de SI\",\n  \"data_atividade\": \"2027-10-20\",\n  \"carga_horaria\": 90,\n  \"pessoas\": [\n    {\n      \"usuario_id\": 3,\n      \"nome\": \"Eric\",\n      \"email\": \"eric@ifnmg.edu.br\",\n      \"tipo\": \"participante\"\n    },\n    {\n      \"usuario_id\": 4,\n      \"nome\": \"Ana Palestrante\",\n      \"email\": \"ana@exemplo.com\",\n      \"tipo\": \"palestrante\"\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                      "const d = pm.response.json();",
+                      "const todos = d.emitidos.concat(d.ja_existiam);",
+                      "const eric = todos.find(c => c.usuario_id === 3 && c.tipo === 'participante');",
+                      "pm.test('Eric recebeu um codigo EH-', () => pm.expect(eric.codigo).to.match(/^EH-[A-Z0-9]{8}$/));",
+                      "pm.collectionVariables.set('codigo_eric', eric.codigo);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "200 - repetir o mesmo lote (nao duplica)",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{url_certificados}}/certificados/lote",
+                  "host": [
+                    "{{url_certificados}}"
+                  ],
+                  "path": [
+                    "certificados",
+                    "lote"
+                  ]
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{token_organizador}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"atividade_id\": 1,\n  \"atividade_titulo\": \"Introdução a DevOps\",\n  \"evento_titulo\": \"Semana de SI\",\n  \"data_atividade\": \"2027-10-20\",\n  \"carga_horaria\": 90,\n  \"pessoas\": [\n    {\n      \"usuario_id\": 3,\n      \"nome\": \"Eric\",\n      \"email\": \"eric@ifnmg.edu.br\",\n      \"tipo\": \"participante\"\n    },\n    {\n      \"usuario_id\": 4,\n      \"nome\": \"Ana Palestrante\",\n      \"email\": \"ana@exemplo.com\",\n      \"tipo\": \"palestrante\"\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                      "const d = pm.response.json();",
+                      "pm.test('nenhum emitido de novo', () => pm.expect(d.emitidos).to.have.length(0));",
+                      "pm.test('os dois ja existiam', () => pm.expect(d.ja_existiam).to.have.length(2));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "400 - tipo invalido",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{url_certificados}}/certificados/lote",
+                  "host": [
+                    "{{url_certificados}}"
+                  ],
+                  "path": [
+                    "certificados",
+                    "lote"
+                  ]
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{token_organizador}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"atividade_id\": 1,\n  \"atividade_titulo\": \"Introdução a DevOps\",\n  \"evento_titulo\": \"Semana de SI\",\n  \"data_atividade\": \"2027-10-20\",\n  \"carga_horaria\": 90,\n  \"pessoas\": [\n    {\n      \"usuario_id\": 3,\n      \"nome\": \"Eric\",\n      \"email\": \"eric@ifnmg.edu.br\",\n      \"tipo\": \"ouvinte\"\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status 400\", () => pm.response.to.have.status(400));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "400 - lista de pessoas vazia",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{url_certificados}}/certificados/lote",
+                  "host": [
+                    "{{url_certificados}}"
+                  ],
+                  "path": [
+                    "certificados",
+                    "lote"
+                  ]
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{token_organizador}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"atividade_id\": 1,\n  \"atividade_titulo\": \"Introdução a DevOps\",\n  \"evento_titulo\": \"Semana de SI\",\n  \"data_atividade\": \"2027-10-20\",\n  \"carga_horaria\": 90,\n  \"pessoas\": []\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status 400\", () => pm.response.to.have.status(400));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "401 - sem token",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{url_certificados}}/certificados/lote",
+                  "host": [
+                    "{{url_certificados}}"
+                  ],
+                  "path": [
+                    "certificados",
+                    "lote"
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"atividade_id\": 1,\n  \"atividade_titulo\": \"Introdução a DevOps\",\n  \"evento_titulo\": \"Semana de SI\",\n  \"data_atividade\": \"2027-10-20\",\n  \"carga_horaria\": 90,\n  \"pessoas\": [\n    {\n      \"usuario_id\": 3,\n      \"nome\": \"Eric\",\n      \"email\": \"eric@ifnmg.edu.br\",\n      \"tipo\": \"participante\"\n    },\n    {\n      \"usuario_id\": 4,\n      \"nome\": \"Ana Palestrante\",\n      \"email\": \"ana@exemplo.com\",\n      \"tipo\": \"palestrante\"\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status 401\", () => pm.response.to.have.status(401));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "403 - participante tenta emitir",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{url_certificados}}/certificados/lote",
+                  "host": [
+                    "{{url_certificados}}"
+                  ],
+                  "path": [
+                    "certificados",
+                    "lote"
+                  ]
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{token_participante}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"atividade_id\": 1,\n  \"atividade_titulo\": \"Introdução a DevOps\",\n  \"evento_titulo\": \"Semana de SI\",\n  \"data_atividade\": \"2027-10-20\",\n  \"carga_horaria\": 90,\n  \"pessoas\": [\n    {\n      \"usuario_id\": 3,\n      \"nome\": \"Eric\",\n      \"email\": \"eric@ifnmg.edu.br\",\n      \"tipo\": \"participante\"\n    },\n    {\n      \"usuario_id\": 4,\n      \"nome\": \"Ana Palestrante\",\n      \"email\": \"ana@exemplo.com\",\n      \"tipo\": \"palestrante\"\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status 403\", () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "meus",
+          "item": [
+            {
+              "name": "200 - meus certificados (Eric)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{url_certificados}}/certificados/meus",
+                  "host": [
+                    "{{url_certificados}}"
+                  ],
+                  "path": [
+                    "certificados",
+                    "meus"
+                  ]
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{token_participante}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                      "pm.test('tem o certificado da atividade 1', () => pm.expect(pm.response.json().some(c => c.atividade_id === 1)).to.be.true);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "200 - lista vazia (admin nao tem certificado)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{url_certificados}}/certificados/meus",
+                  "host": [
+                    "{{url_certificados}}"
+                  ],
+                  "path": [
+                    "certificados",
+                    "meus"
+                  ]
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{token_admin}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                      "pm.test('lista vazia', () => pm.expect(pm.response.json()).to.eql([]));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "401 - sem token",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{url_certificados}}/certificados/meus",
+                  "host": [
+                    "{{url_certificados}}"
+                  ],
+                  "path": [
+                    "certificados",
+                    "meus"
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status 401\", () => pm.response.to.have.status(401));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "consultar",
+          "item": [
+            {
+              "name": "200 - dono abre o certificado",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{url_certificados}}/certificados/{{codigo_eric}}",
+                  "host": [
+                    "{{url_certificados}}"
+                  ],
+                  "path": [
+                    "certificados",
+                    "{{codigo_eric}}"
+                  ]
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{token_participante}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                      "pm.test('mesmo codigo', () => pm.expect(pm.response.json().codigo).to.eql(pm.collectionVariables.get('codigo_eric')));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "403 - outra pessoa abre o certificado do Eric",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{url_certificados}}/certificados/{{codigo_eric}}",
+                  "host": [
+                    "{{url_certificados}}"
+                  ],
+                  "path": [
+                    "certificados",
+                    "{{codigo_eric}}"
+                  ]
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{token_admin}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status 403\", () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "404 - codigo inexistente",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{url_certificados}}/certificados/EH-NAOEXIST",
+                  "host": [
+                    "{{url_certificados}}"
+                  ],
+                  "path": [
+                    "certificados",
+                    "EH-NAOEXIST"
+                  ]
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{token_participante}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status 404\", () => pm.response.to.have.status(404));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "validar (publica)",
+          "item": [
+            {
+              "name": "200 - validar sem login",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{url_certificados}}/certificados/validar/{{codigo_eric}}",
+                  "host": [
+                    "{{url_certificados}}"
+                  ],
+                  "path": [
+                    "certificados",
+                    "validar",
+                    "{{codigo_eric}}"
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                      "const d = pm.response.json();",
+                      "pm.test('valido', () => pm.expect(d.valido).to.be.true);",
+                      "pm.test('nao expoe email nem ids', () => { pm.expect(d).to.not.have.property('email'); pm.expect(d).to.not.have.property('usuario_id'); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "404 - codigo inexistente",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{url_certificados}}/certificados/validar/EH-NAOEXIST",
+                  "host": [
+                    "{{url_certificados}}"
+                  ],
+                  "path": [
+                    "certificados",
+                    "validar",
+                    "EH-NAOEXIST"
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status 404\", () => pm.response.to.have.status(404));",
+                      "pm.test('valido false', () => pm.expect(pm.response.json().valido).to.be.false);"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "url_certificados",
+      "value": "http://localhost:5006"
+    },
+    {
+      "key": "token_admin",
+      "value": ""
+    },
+    {
+      "key": "token_organizador",
+      "value": ""
+    },
+    {
+      "key": "token_participante",
+      "value": ""
+    },
+    {
+      "key": "codigo_eric",
+      "value": ""
+    }
+  ]
+}
