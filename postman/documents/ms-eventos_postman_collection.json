@@ -1,0 +1,335 @@
+{
+  "info": {
+    "name": "EventHub - ms-eventos (André)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "ms-eventos",
+      "item": [
+        {
+          "name": "Criar evento (organizador)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_organizador}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base}}/eventos",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "eventos"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"titulo\": \"SNCT 2027\",\n  \"descricao\": \"Semana Nacional de Ciência e Tecnologia\",\n  \"data\": \"2027-10-25\",\n  \"local\": \"IFNMG - Campus Almenara\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Listar eventos aprovados",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_participante}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base}}/eventos",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "eventos"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Listar eventos pendentes (admin)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_admin}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base}}/eventos?status=pendente",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "eventos"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "pendente"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Meus eventos (organizador)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_organizador}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base}}/eventos/meus",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "eventos",
+                "meus"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Buscar evento",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_participante}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base}}/eventos/1",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "eventos",
+                "1"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Aprovar evento (admin)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_admin}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base}}/eventos/1/aprovar",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "eventos",
+                "1",
+                "aprovar"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Criar atividade (dono do evento)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_organizador}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base}}/eventos/1/atividades",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "eventos",
+                "1",
+                "atividades"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"titulo\": \"Git na prática\",\n  \"tipo\": \"minicurso\",\n  \"inicio\": \"2027-10-21T09:00:00\",\n  \"fim\": \"2027-10-21T11:00:00\",\n  \"carga_horaria\": 120,\n  \"vagas\": 20,\n  \"palestrante_email\": \"ana@exemplo.com\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Criar atividade - palestrante sem cadastro (422)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_organizador}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base}}/eventos/1/atividades",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "eventos",
+                "1",
+                "atividades"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"titulo\": \"Git na prática\",\n  \"tipo\": \"minicurso\",\n  \"inicio\": \"2027-10-21T09:00:00\",\n  \"fim\": \"2027-10-21T11:00:00\",\n  \"carga_horaria\": 120,\n  \"vagas\": 20,\n  \"palestrante_email\": \"naoexiste@exemplo.com\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Listar atividades do evento",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_participante}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base}}/eventos/1/atividades",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "eventos",
+                "1",
+                "atividades"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Buscar atividade (contrato 5.1)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_participante}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base}}/atividades/1",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "atividades",
+                "1"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Minhas palestras",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_participante}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base}}/atividades/minhas-palestras",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "atividades",
+                "minhas-palestras"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Encerrar atividade (dono do evento)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_organizador}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base}}/atividades/1/status",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "atividades",
+                "1",
+                "status"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"encerrada\"\n}"
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "base",
+      "value": "http://localhost:5000"
+    },
+    {
+      "key": "token_admin",
+      "value": ""
+    },
+    {
+      "key": "token_organizador",
+      "value": ""
+    },
+    {
+      "key": "token_participante",
+      "value": ""
+    }
+  ]
+}
