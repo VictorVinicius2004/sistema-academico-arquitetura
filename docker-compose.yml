@@ -14,6 +14,7 @@ services:
       - URL_EVENTOS=http://ms-eventos:5004
       - URL_INSCRICOES=http://ms-inscricoes:5005
       - URL_CERTIFICADOS=http://ms-certificados:5006
+      - URL_MATERIAIS=http://ms-materiais:5007
     ports:
       - "5000:5000"
     depends_on:
@@ -52,6 +53,7 @@ services:
       - URL_EVENTOS=http://ms-eventos:5004
       - URL_INSCRICOES=http://ms-inscricoes:5005
       - URL_NOTIFICACAO=http://notificacao:5002
+      - URL_CERTIFICADOS=http://ms-certificados:5006
     ports:
       - "5003:5003"
 
@@ -63,6 +65,7 @@ services:
     environment:
       - SERVICO=ms-eventos
       - JWT_SECRET=${JWT_SECRET:-40028922funkdoyudiquevaidaplaystation3}
+      - URL_IDENTIDADE=http://identidade:5001
     ports:
       - "5004:5004"
     volumes:
@@ -76,6 +79,7 @@ services:
     environment:
       - SERVICO=ms-inscricoes
       - JWT_SECRET=${JWT_SECRET:-40028922funkdoyudiquevaidaplaystation3}
+      - URL_EVENTOS=http://ms-eventos:5004
     ports:
       - "5005:5005"
 
@@ -87,9 +91,35 @@ services:
     environment:
       - SERVICO=ms-certificados
       - JWT_SECRET=${JWT_SECRET:-40028922funkdoyudiquevaidaplaystation3}
-      - URL_INSCRICOES=http://ms-inscricoes:5005
     ports:
       - "5006:5006"
 
+  ms-materiais:
+    build:
+      context: .
+      args:
+        SERVICO: ms-materiais
+    environment:
+      - SERVICO=ms-materiais
+      - JWT_SECRET=${JWT_SECRET:-40028922funkdoyudiquevaidaplaystation3}
+      - URL_EVENTOS=http://ms-eventos:5004
+      - URL_CERTIFICADOS=http://ms-certificados:5006
+      - DB_PATH=/app/ms-materiais/data/materiais.db
+    ports:
+      - "5007:5007"
+    volumes:
+      - materiais_dados:/app/ms-materiais/data
+
+  # web: descomentar quando a pasta web/ do Eric (package.json, src/) chegar.
+  # Sem o package.json o build falha e trava o "docker compose up --build" inteiro.
+  # web:
+  #   build: ./web
+  #   ports:
+  #     - "8080:80"
+  #   depends_on:
+  #     - gateway
+
 volumes:
   eventos_dados:
+  materiais_dados:
+
