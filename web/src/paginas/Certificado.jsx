@@ -43,24 +43,13 @@ export default function Certificado() {
   const { codigo } = useParams();
   const [certificado, setCertificado] = useState(null);
   const [erro, setErro] = useState("");
-  const [materiais, setMateriais] = useState([]);
-  const [erroMateriais, setErroMateriais] = useState("");
 
   useEffect(() => {
     async function carregar() {
-      let dados;
       try {
-        dados = await api("GET", `/certificados/${codigo}`);
-        setCertificado(dados);
+        setCertificado(await api("GET", `/certificados/${codigo}`));
       } catch (e) {
         setErro(e.message);
-        return;
-      }
-      // O material não pode impedir o certificado de aparecer.
-      try {
-        setMateriais(await api("GET", `/materiais?atividade_id=${dados.atividade_id}`));
-      } catch (e) {
-        setErroMateriais(e.message);
       }
     }
     carregar();
@@ -113,20 +102,7 @@ export default function Certificado() {
         <button onClick={() => window.print()}>Imprimir / salvar PDF</button>
       </p>
 
-      <section className="nao-imprimir">
-        <h2>Material da atividade</h2>
-        {erroMateriais && <p className="erro">{erroMateriais}</p>}
-        {!erroMateriais && materiais.length === 0 && <p>O palestrante ainda não enviou material.</p>}
-        {materiais.length > 0 && (
-          <ul>
-            {materiais.map((m) => (
-              <li key={m.id}>
-                <a href={m.link} target="_blank" rel="noreferrer">{m.titulo}</a>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      <p className="nao-imprimir">O material da atividade, se houver, foi enviado para o seu e-mail.</p>
     </main>
   );
 }
