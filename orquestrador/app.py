@@ -1,9 +1,6 @@
 # Orquestrador - porta 5003
-# Faz o fluxo da inscricao: busca o evento, cria a inscricao, notifica e confirma.
-# Nao tem banco, quem guarda a inscricao e o ms-inscricoes.
-#
-# Com SIMULADO=1 ele finge as respostas do ms-eventos e do ms-inscricoes
-# (usei pra testar antes dos servicos ficarem prontos). A notificacao e sempre a real.
+# Fluxos que passam por mais de um servico: inscricao e encerramento da atividade.
+# Com SIMULADO=1 finge os outros servicos, menos a Notificacao.
 
 import os
 import sys
@@ -19,59 +16,107 @@ app = Flask(__name__)
 app.config["SWAGGER"] = {"title": "EventHub - Orquestrador", "uiversion": 3}
 Swagger(app)
 
-# no docker essas variaveis apontam pro nome do servico (ex: http://ms-eventos:5004)
 URL_EVENTOS = os.getenv("URL_EVENTOS", "http://localhost:5004")
 URL_INSCRICOES = os.getenv("URL_INSCRICOES", "http://localhost:5005")
 URL_NOTIFICACAO = os.getenv("URL_NOTIFICACAO", "http://localhost:5002")
+URL_CERTIFICADOS = os.getenv("URL_CERTIFICADOS", "http://localhost:5006")
+URL_MATERIAIS = os.getenv("URL_MATERIAIS", "http://localhost:5007")
 
 SIMULADO = os.getenv("SIMULADO") == "1"
-TIMEOUT = 3  # segundos
+TIMEOUT = 5
 
 
 class ServicoIndisponivel(Exception):
     pass
 
 
-def cabecalho_token():
-    # repassa o token do participante, porque cada servico valida o token tambem
-    return {"Authorization": request.headers["Authorization"]}
-
-
 def chamar(metodo, url, nome_servico, **kwargs):
-    # retorna (status, json). se der erro de rede ou nao vier json, levanta ServicoIndisponivel
+    # repassa o token de quem chamou e devolve (status, json)
     try:
-        r = requests.request(metodo, url, headers=cabecalho_token(), timeout=TIMEOUT, **kwargs)
-        return r.status_code, r.json()
+        r = requests.request(metodo, url, headers={"Authorization": request.headers["Authorization"]},
+                             timeout=TIMEOUT, **kwargs)
+        return r.status_code, (r.json() if r.content else None)
     except (requests.RequestException, ValueError) as exc:
         raise ServicoIndisponivel(nome_servico) from exc
 
 
-def buscar_evento(evento_id):
+def e_numero(valor):
+    # bool tambem e int no Python
+    return isinstance(valor, int) and not isinstance(valor, bool)
+
+
+def buscar_atividade(atividade_id):
     if SIMULADO:
-        # 7 = aprovado, 8 = pendente, 9 = aprovado mas ja inscrito (409), outro = 404
-        if evento_id in (7, 8, 9):
-            return 200, {"id": evento_id, "titulo": "Semana de SI", "descricao": "...",
-                         "data": "2026-12-01", "local": "Auditório",
-                         "status": "pendente" if evento_id == 8 else "aprovado",
-                         "organizador_id": 2}
-        return 404, {"erro": "evento não encontrado"}
+        # 1 aberta, 2 evento pendente, 3 encerrada, 4 ja inscrito, 5 sem vaga
+        if atividade_id not in (1, 2, 3, 4, 5):
+            return 404, {"erro": "atividade não encontrada"}
+        return 200, {"id": atividade_id, "evento_id": 1, "titulo": "Introdução a DevOps",
+                     "inicio": "2027-10-20T14:00:00", "carga_horaria": 90, "vagas": 40,
+                     "status": "encerrada" if atividade_id == 3 else "aberta",
+                     "palestrante": {"id": 4, "nome": "Ana Palestrante", "email": "ana@exemplo.com"},
+                     "evento": {"titulo": "Semana de SI", "organizador_id": 2,
+                                "status": "pendente" if atividade_id == 2 else "aprovado"}}
+    return chamar("GET", f"{URL_EVENTOS}/atividades/{atividade_id}", "ms-eventos")
 
-    return chamar("GET", f"{URL_EVENTOS}/eventos/{evento_id}", "ms-eventos")
 
-
-def criar_inscricao(evento_id, usuario_id):
+def criar_inscricao(atividade):
     if SIMULADO:
-        if evento_id == 9:
-            return 409, {"erro": "participante já inscrito neste evento"}
-        return 201, {"id": 15, "evento_id": evento_id, "usuario_id": usuario_id,
-                     "status": "ativa", "presente": False}
-
+        if atividade["id"] == 4:
+            return 409, {"erro": "participante já inscrito nesta atividade"}
+        if atividade["id"] == 5:
+            return 422, {"erro": "vagas esgotadas"}
+        return 201, {"id": 15}
     return chamar("POST", f"{URL_INSCRICOES}/inscricoes", "ms-inscricoes",
-                  json={"evento_id": evento_id, "usuario_id": usuario_id})
+                  json={"atividade_id": atividade["id"], "evento_id": atividade["evento_id"],
+                        "vagas": atividade["vagas"]})
+
+
+def listar_presentes(atividade_id):
+    if SIMULADO:
+        return 200, [{"usuario_id": 3, "nome": "Eric", "email": "eric@ifnmg.edu.br"}]
+    return chamar("GET", f"{URL_INSCRICOES}/inscricoes", "ms-inscricoes",
+                  params={"atividade_id": atividade_id, "presente": 1})
+
+
+def emitir_lote(lote):
+    if SIMULADO:
+        emitidos = [{**p, "codigo": f"EH-SIMUL00{p['usuario_id']}"} for p in lote["pessoas"]]
+        return 200, {"emitidos": emitidos, "ja_existiam": []}
+    return chamar("POST", f"{URL_CERTIFICADOS}/certificados/lote", "ms-certificados", json=lote)
+
+
+def marcar_encerrada(atividade_id):
+    if SIMULADO:
+        return 200, {}
+    return chamar("PATCH", f"{URL_EVENTOS}/atividades/{atividade_id}/status", "ms-eventos",
+                  json={"status": "encerrada"})
+
+
+def buscar_materiais(atividade_id):
+    # devolve a lista ou None se o ms-materiais falhar
+    if SIMULADO:
+        return [{"titulo": "Slides da palestra", "link": "https://drive.google.com/slides-devops"}]
+    try:
+        status, materiais = chamar("GET", f"{URL_MATERIAIS}/materiais", "ms-materiais",
+                                   params={"atividade_id": atividade_id})
+        return materiais if status == 200 else None
+    except ServicoIndisponivel:
+        return None
+
+
+def apagar_materiais(atividade_id):
+    if SIMULADO:
+        return True
+    try:
+        status, _ = chamar("DELETE", f"{URL_MATERIAIS}/materiais", "ms-materiais",
+                           params={"atividade_id": atividade_id})
+        return status == 204
+    except ServicoIndisponivel:
+        return False
 
 
 def notificar(destinatario, mensagem):
-    # se a notificacao falhar so retorna False, a inscricao continua valendo (ADR-004)
+    # se falhar, o fluxo continua (ADR-004)
     try:
         status, _ = chamar("POST", f"{URL_NOTIFICACAO}/notificacoes", "notificacao",
                            json={"destinatario": destinatario, "mensagem": mensagem})
@@ -89,7 +134,7 @@ def health():
 @requer_papel("participante")
 def inscrever():
     """
-    Inscrição orquestrada: confere o evento, grava a inscrição e notifica o participante
+    Inscreve o participante na atividade e envia a confirmação
     ---
     tags:
       - Orquestrador
@@ -104,85 +149,175 @@ def inscrever():
         required: true
         schema:
           type: object
-          required: [evento_id]
+          required: [atividade_id]
           properties:
-            evento_id:
+            atividade_id:
               type: integer
-              example: 7
+              example: 1
     responses:
       201:
-        description: Inscrição confirmada (notificado=false se a Notificação falhou)
-        schema:
-          type: object
-          properties:
-            inscricao_id:
-              type: integer
-              example: 15
-            evento_id:
-              type: integer
-              example: 7
-            status:
-              type: string
-              example: confirmada
-            notificado:
-              type: boolean
-              example: true
+        description: Inscrição feita (notificado=false se a Notificação falhou)
       400:
-        description: Faltou evento_id ou o evento não está aprovado
+        description: Sem atividade_id, evento não aprovado ou atividade encerrada
       401:
-        description: Token ausente, inválido ou expirado
+        description: Token inválido
       403:
-        description: Só participantes podem se inscrever
+        description: Só participantes
       404:
-        description: Evento não encontrado
+        description: Atividade não encontrada
       409:
-        description: Participante já inscrito neste evento
+        description: Já inscrito
+      422:
+        description: Vagas esgotadas
       503:
-        description: ms-eventos ou ms-inscricoes fora do ar
+        description: Serviço fora do ar
     """
-    dados = request.get_json(silent=True) or {}
-    evento_id = dados.get("evento_id")
-    # True/False tambem passam no isinstance(int), por isso o segundo teste
-    if not isinstance(evento_id, int) or isinstance(evento_id, bool):
-        return jsonify({"erro": "evento_id (número) é obrigatório"}), 400
-
-    # usuario e email vem do token, pra ninguem inscrever outra pessoa
-    usuario_id = int(g.usuario["sub"])
-    email = g.usuario["email"]
+    atividade_id = (request.get_json(silent=True) or {}).get("atividade_id")
+    if not e_numero(atividade_id):
+        return jsonify({"erro": "atividade_id (número) é obrigatório"}), 400
 
     try:
-        # 1. evento existe e esta aprovado?
-        status, evento = buscar_evento(evento_id)
+        status, atividade = buscar_atividade(atividade_id)
         if status == 404:
-            return jsonify({"erro": "evento não encontrado"}), 404
+            return jsonify({"erro": "atividade não encontrada"}), 404
         if status != 200:
             raise ServicoIndisponivel("ms-eventos")
-        if evento.get("status") != "aprovado":
+        if atividade["evento"]["status"] != "aprovado":
             return jsonify({"erro": "evento não aprovado"}), 400
+        if atividade["status"] != "aberta":
+            return jsonify({"erro": "atividade já encerrada"}), 400
 
-        # 2. cria a inscricao
-        status, inscricao = criar_inscricao(evento_id, usuario_id)
-        if status == 409:
-            return jsonify({"erro": "participante já inscrito neste evento"}), 409
+        status, inscricao = criar_inscricao(atividade)
+        if status in (400, 409, 422):
+            return jsonify(inscricao), status
         if status != 201:
             raise ServicoIndisponivel("ms-inscricoes")
-
     except ServicoIndisponivel as exc:
         return jsonify({"erro": f"serviço indisponível: {exc}"}), 503
 
-    # 3. notifica (se falhar, notificado = False)
-    titulo = evento.get("titulo", f"#{evento_id}")
-    notificado = notificar(email, f"Inscrição confirmada no evento {titulo}")
+    notificado = notificar(g.usuario["email"],
+                           f'Inscrição confirmada na atividade "{atividade["titulo"]}" ({atividade["inicio"]}).')
 
-    # 4. confirma
-    return jsonify({
-        "inscricao_id": inscricao["id"],
-        "evento_id": evento_id,
-        "status": "confirmada",
-        "notificado": notificado,
-    }), 201
+    return jsonify({"inscricao_id": inscricao["id"], "atividade_id": atividade_id,
+                    "evento_id": atividade["evento_id"], "status": "ativa", "notificado": notificado}), 201
+
+
+@app.post("/encerramentos")
+@requer_papel("organizador")
+def encerrar():
+    """
+    Encerra a atividade, emite os certificados e envia o material aos presentes
+    ---
+    tags:
+      - Orquestrador
+    description: O material é apagado depois de enviado. Pode ser chamado de novo se algo falhar.
+    parameters:
+      - in: header
+        name: Authorization
+        type: string
+        required: true
+        description: Bearer <token do organizador dono do evento>
+      - in: body
+        name: encerramento
+        required: true
+        schema:
+          type: object
+          required: [atividade_id]
+          properties:
+            atividade_id:
+              type: integer
+              example: 1
+    responses:
+      200:
+        description: Resumo (emitidos, ja_existiam, notificados, materiais_enviados, materiais_pendentes)
+      400:
+        description: Sem atividade_id
+      401:
+        description: Token inválido
+      403:
+        description: Não é o organizador do evento
+      404:
+        description: Atividade não encontrada
+      503:
+        description: Serviço fora do ar (pode encerrar de novo)
+    """
+    atividade_id = (request.get_json(silent=True) or {}).get("atividade_id")
+    if not e_numero(atividade_id):
+        return jsonify({"erro": "atividade_id (número) é obrigatório"}), 400
+
+    try:
+        status, atividade = buscar_atividade(atividade_id)
+        if status == 404:
+            return jsonify({"erro": "atividade não encontrada"}), 404
+        if status != 200:
+            raise ServicoIndisponivel("ms-eventos")
+        if atividade["evento"]["organizador_id"] != int(g.usuario["sub"]):
+            return jsonify({"erro": "só o organizador do evento pode encerrar"}), 403
+
+        status, presentes = listar_presentes(atividade_id)
+        if status != 200:
+            raise ServicoIndisponivel("ms-inscricoes")
+
+        pessoas = [{"usuario_id": p["usuario_id"], "nome": p["nome"], "email": p["email"],
+                    "tipo": "participante"} for p in presentes]
+        pal = atividade["palestrante"]
+        pessoas.append({"usuario_id": pal["id"], "nome": pal["nome"], "email": pal["email"],
+                        "tipo": "palestrante"})
+
+        status, lote = emitir_lote({
+            "atividade_id": atividade_id,
+            "atividade_titulo": atividade["titulo"],
+            "evento_titulo": atividade["evento"]["titulo"],
+            "data_atividade": atividade["inicio"][:10],
+            "carga_horaria": atividade["carga_horaria"],
+            "pessoas": pessoas,
+        })
+        if status != 200:
+            raise ServicoIndisponivel("ms-certificados")
+
+        status, _ = marcar_encerrada(atividade_id)
+        if status != 200:
+            raise ServicoIndisponivel("ms-eventos")
+    except ServicoIndisponivel as exc:
+        return jsonify({"erro": f"serviço indisponível: {exc}. Tente encerrar de novo."}), 503
+
+    materiais = buscar_materiais(atividade_id)
+    texto_material = ""
+    if materiais:
+        links = "; ".join(f'{m["titulo"]}: {m["link"]}' for m in materiais)
+        texto_material = f' Material da atividade "{atividade["titulo"]}": {links}.'
+
+    notificados = 0
+    materiais_enviados = 0
+    falhou = False
+    for c in lote["emitidos"] + lote["ja_existiam"]:
+        novo = c in lote["emitidos"]
+        mensagem = ""
+        if novo:
+            mensagem = f'Seu certificado da atividade "{atividade["titulo"]}" está disponível. Código: {c["codigo"]}.'
+        if c["tipo"] == "participante":
+            mensagem += texto_material
+        if not mensagem:
+            continue  # ja recebeu o certificado e nao ha material
+
+        ok = notificar(c["email"], mensagem.strip())
+        if novo and ok:
+            notificados += 1
+        if texto_material and c["tipo"] == "participante":
+            if ok:
+                materiais_enviados += 1
+            else:
+                falhou = True
+
+    # so apaga o material se chegou a todos; senao fica para o proximo encerramento
+    pendente = materiais is None or falhou
+    if materiais and not falhou:
+        pendente = not apagar_materiais(atividade_id)
+
+    return jsonify({"atividade_id": atividade_id, "emitidos": len(lote["emitidos"]),
+                    "ja_existiam": len(lote["ja_existiam"]), "notificados": notificados,
+                    "materiais_enviados": materiais_enviados, "materiais_pendentes": pendente}), 200
 
 
 if __name__ == "__main__":
-    print(f"Orquestrador iniciando (SIMULADO={'sim' if SIMULADO else 'não'})", flush=True)
     app.run(host="0.0.0.0", port=5003, debug=True)

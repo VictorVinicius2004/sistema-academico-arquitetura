@@ -54,6 +54,7 @@ services:
       - URL_INSCRICOES=http://ms-inscricoes:5005
       - URL_NOTIFICACAO=http://notificacao:5002
       - URL_CERTIFICADOS=http://ms-certificados:5006
+      - URL_MATERIAIS=http://ms-materiais:5007
     ports:
       - "5003:5003"
 
@@ -103,7 +104,6 @@ services:
       - SERVICO=ms-materiais
       - JWT_SECRET=${JWT_SECRET:-40028922funkdoyudiquevaidaplaystation3}
       - URL_EVENTOS=http://ms-eventos:5004
-      - URL_CERTIFICADOS=http://ms-certificados:5006
       - DB_PATH=/app/ms-materiais/data/materiais.db
     ports:
       - "5007:5007"
