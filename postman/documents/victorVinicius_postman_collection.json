@@ -124,8 +124,19 @@
       "name": "orquestrador",
       "item": [
         {
-          "name": "201 - fluxo completo",
+          "name": "201 - inscrição na atividade",
           "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{url_orquestrador}}/inscricoes",
+              "host": [
+                "{{url_orquestrador}}"
+              ],
+              "path": [
+                "inscricoes"
+              ]
+            },
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -136,32 +147,32 @@
                 }
               ]
             },
-            "method": "POST",
-            "header": [],
             "body": {
               "mode": "raw",
-              "raw": "{ \"evento_id\": 7 }",
+              "raw": "{\"atividade_id\": 1}",
               "options": {
                 "raw": {
                   "language": "json"
                 }
               }
-            },
-            "url": {
-              "raw": "{{url_orquestrador}}/inscricoes",
-              "host": [
-                "{{url_orquestrador}}"
-              ],
-              "path": [
-                "inscricoes"
-              ]
             }
           },
           "response": []
         },
         {
-          "name": "404 - evento inexistente",
+          "name": "404 - atividade inexistente",
           "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{url_orquestrador}}/inscricoes",
+              "host": [
+                "{{url_orquestrador}}"
+              ],
+              "path": [
+                "inscricoes"
+              ]
+            },
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -172,25 +183,14 @@
                 }
               ]
             },
-            "method": "POST",
-            "header": [],
             "body": {
               "mode": "raw",
-              "raw": "{ \"evento_id\": 999 }",
+              "raw": "{\"atividade_id\": 99}",
               "options": {
                 "raw": {
                   "language": "json"
                 }
               }
-            },
-            "url": {
-              "raw": "{{url_orquestrador}}/inscricoes",
-              "host": [
-                "{{url_orquestrador}}"
-              ],
-              "path": [
-                "inscricoes"
-              ]
             }
           },
           "response": []
@@ -198,6 +198,17 @@
         {
           "name": "400 - evento pendente",
           "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{url_orquestrador}}/inscricoes",
+              "host": [
+                "{{url_orquestrador}}"
+              ],
+              "path": [
+                "inscricoes"
+              ]
+            },
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -208,17 +219,23 @@
                 }
               ]
             },
-            "method": "POST",
-            "header": [],
             "body": {
               "mode": "raw",
-              "raw": "{ \"evento_id\": 8}",
+              "raw": "{\"atividade_id\": 2}",
               "options": {
                 "raw": {
                   "language": "json"
                 }
               }
-            },
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "400 - atividade encerrada",
+          "request": {
+            "method": "POST",
+            "header": [],
             "url": {
               "raw": "{{url_orquestrador}}/inscricoes",
               "host": [
@@ -227,6 +244,25 @@
               "path": [
                 "inscricoes"
               ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_participante}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"atividade_id\": 3}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             }
           },
           "response": []
@@ -234,6 +270,17 @@
         {
           "name": "409 - inscrição duplicada",
           "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{url_orquestrador}}/inscricoes",
+              "host": [
+                "{{url_orquestrador}}"
+              ],
+              "path": [
+                "inscricoes"
+              ]
+            },
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -244,17 +291,23 @@
                 }
               ]
             },
-            "method": "POST",
-            "header": [],
             "body": {
               "mode": "raw",
-              "raw": "{ \"evento_id\": 9 }",
+              "raw": "{\"atividade_id\": 4}",
               "options": {
                 "raw": {
                   "language": "json"
                 }
               }
-            },
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "422 - vagas esgotadas",
+          "request": {
+            "method": "POST",
+            "header": [],
             "url": {
               "raw": "{{url_orquestrador}}/inscricoes",
               "host": [
@@ -263,6 +316,61 @@
               "path": [
                 "inscricoes"
               ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_participante}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"atividade_id\": 5}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "400 - sem atividade_id",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{url_orquestrador}}/inscricoes",
+              "host": [
+                "{{url_orquestrador}}"
+              ],
+              "path": [
+                "inscricoes"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_participante}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             }
           },
           "response": []
@@ -270,6 +378,17 @@
         {
           "name": "403 - organizador tentando se inscrever",
           "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{url_orquestrador}}/inscricoes",
+              "host": [
+                "{{url_orquestrador}}"
+              ],
+              "path": [
+                "inscricoes"
+              ]
+            },
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -280,25 +399,14 @@
                 }
               ]
             },
-            "method": "POST",
-            "header": [],
             "body": {
               "mode": "raw",
-              "raw": "{ \"evento_id\": 7 }",
+              "raw": "{\"atividade_id\": 1}",
               "options": {
                 "raw": {
                   "language": "json"
                 }
               }
-            },
-            "url": {
-              "raw": "{{url_orquestrador}}/inscricoes",
-              "host": [
-                "{{url_orquestrador}}"
-              ],
-              "path": [
-                "inscricoes"
-              ]
             }
           },
           "response": []
@@ -306,27 +414,8 @@
         {
           "name": "401 - sem token",
           "request": {
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "",
-                  "type": "string"
-                }
-              ]
-            },
             "method": "POST",
             "header": [],
-            "body": {
-              "mode": "raw",
-              "raw": "{ \"evento_id\": 7 }",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            },
             "url": {
               "raw": "{{url_orquestrador}}/inscricoes",
               "host": [
@@ -335,6 +424,18 @@
               "path": [
                 "inscricoes"
               ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"atividade_id\": 1}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             }
           },
           "response": []
@@ -342,6 +443,17 @@
         {
           "name": "201 - notificação fora do ar",
           "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{url_orquestrador}}/inscricoes",
+              "host": [
+                "{{url_orquestrador}}"
+              ],
+              "path": [
+                "inscricoes"
+              ]
+            },
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -352,24 +464,638 @@
                 }
               ]
             },
-            "method": "POST",
-            "header": [],
             "body": {
               "mode": "raw",
-              "raw": "{ \"evento_id\": 7 }",
+              "raw": "{\"atividade_id\": 1}",
               "options": {
                 "raw": {
                   "language": "json"
                 }
               }
-            },
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "orquestrador - encerramento",
+      "item": [
+        {
+          "name": "200 - encerrar atividade (certificados e material)",
+          "request": {
+            "method": "POST",
+            "header": [],
             "url": {
-              "raw": "{{url_orquestrador}}/inscricoes",
+              "raw": "{{url_orquestrador}}/encerramentos",
               "host": [
                 "{{url_orquestrador}}"
               ],
               "path": [
-                "inscricoes"
+                "encerramentos"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_organizador}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"atividade_id\": 1}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "200 - encerrar de novo (não duplica)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{url_orquestrador}}/encerramentos",
+              "host": [
+                "{{url_orquestrador}}"
+              ],
+              "path": [
+                "encerramentos"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_organizador}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"atividade_id\": 1}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "200 - notificação fora do ar (materiais_pendentes)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{url_orquestrador}}/encerramentos",
+              "host": [
+                "{{url_orquestrador}}"
+              ],
+              "path": [
+                "encerramentos"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_organizador}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"atividade_id\": 1}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "404 - atividade inexistente",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{url_orquestrador}}/encerramentos",
+              "host": [
+                "{{url_orquestrador}}"
+              ],
+              "path": [
+                "encerramentos"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_organizador}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"atividade_id\": 99}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "403 - participante tentando encerrar",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{url_orquestrador}}/encerramentos",
+              "host": [
+                "{{url_orquestrador}}"
+              ],
+              "path": [
+                "encerramentos"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_participante}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"atividade_id\": 1}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "401 - sem token",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{url_orquestrador}}/encerramentos",
+              "host": [
+                "{{url_orquestrador}}"
+              ],
+              "path": [
+                "encerramentos"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"atividade_id\": 1}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "ms-materiais",
+      "item": [
+        {
+          "name": "login da palestrante (salva token_palestrante)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{url_identidade}}/auth/login",
+              "host": [
+                "{{url_identidade}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"ana@exemplo.com\", \"senha\": \"ana12345\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"token_palestrante\", pm.response.json().token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "201 - palestrante cadastra link",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{url_materiais}}/materiais",
+              "host": [
+                "{{url_materiais}}"
+              ],
+              "path": [
+                "materiais"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_palestrante}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"atividade_id\": 1, \"titulo\": \"Slides da palestra\", \"link\": \"https://drive.google.com/slides-devops\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "400 - link sem https",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{url_materiais}}/materiais",
+              "host": [
+                "{{url_materiais}}"
+              ],
+              "path": [
+                "materiais"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_palestrante}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"atividade_id\": 1, \"titulo\": \"Slides\", \"link\": \"http://drive.google.com/x\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "400 - atividade encerrada",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{url_materiais}}/materiais",
+              "host": [
+                "{{url_materiais}}"
+              ],
+              "path": [
+                "materiais"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_palestrante}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"atividade_id\": 2, \"titulo\": \"Slides\", \"link\": \"https://drive.google.com/x\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "403 - participante não é o palestrante",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{url_materiais}}/materiais",
+              "host": [
+                "{{url_materiais}}"
+              ],
+              "path": [
+                "materiais"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_participante}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"atividade_id\": 1, \"titulo\": \"Slides\", \"link\": \"https://drive.google.com/x\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "200 - palestrante lista",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{url_materiais}}/materiais?atividade_id=1",
+              "host": [
+                "{{url_materiais}}"
+              ],
+              "path": [
+                "materiais"
+              ],
+              "query": [
+                {
+                  "key": "atividade_id",
+                  "value": "1"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_palestrante}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "200 - organizador dono lista",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{url_materiais}}/materiais?atividade_id=1",
+              "host": [
+                "{{url_materiais}}"
+              ],
+              "path": [
+                "materiais"
+              ],
+              "query": [
+                {
+                  "key": "atividade_id",
+                  "value": "1"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_organizador}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "403 - participante lista",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{url_materiais}}/materiais?atividade_id=1",
+              "host": [
+                "{{url_materiais}}"
+              ],
+              "path": [
+                "materiais"
+              ],
+              "query": [
+                {
+                  "key": "atividade_id",
+                  "value": "1"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_participante}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "403 - outra pessoa apaga material",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{url_materiais}}/materiais/1",
+              "host": [
+                "{{url_materiais}}"
+              ],
+              "path": [
+                "materiais",
+                "1"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_participante}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "204 - palestrante apaga material",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{url_materiais}}/materiais/1",
+              "host": [
+                "{{url_materiais}}"
+              ],
+              "path": [
+                "materiais",
+                "1"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_palestrante}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "403 - participante apaga material da atividade",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{url_materiais}}/materiais?atividade_id=1",
+              "host": [
+                "{{url_materiais}}"
+              ],
+              "path": [
+                "materiais"
+              ],
+              "query": [
+                {
+                  "key": "atividade_id",
+                  "value": "1"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_participante}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "204 - organizador apaga material da atividade",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{url_materiais}}/materiais?atividade_id=1",
+              "host": [
+                "{{url_materiais}}"
+              ],
+              "path": [
+                "materiais"
+              ],
+              "query": [
+                {
+                  "key": "atividade_id",
+                  "value": "1"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_organizador}}",
+                  "type": "string"
+                }
               ]
             }
           },
@@ -398,6 +1124,21 @@
     {
       "key": "token_participante",
       "secret": true
+    },
+    {
+      "key": "url_materiais",
+      "value": "http://localhost:5007",
+      "type": "string"
+    },
+    {
+      "key": "url_identidade",
+      "value": "http://localhost:5001",
+      "type": "string"
+    },
+    {
+      "key": "token_palestrante",
+      "value": "",
+      "type": "string"
     }
   ]
 }

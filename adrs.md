@@ -23,6 +23,9 @@ Adotar tokens JWT (JSON Web Token) assinados com o algoritmo simétrico **HS256*
 ### Consequências
 - **Positivas:** Arquitetura totalmente *stateless*; o API Gateway permanece leve e sem banco de dados; serviços como o Orquestrador e o `ms-certificados` extraem `nome` e `email` diretamente do payload do token sem precisar consultar o Serviço de Identidade.
 - **Negativas / Riscos:** **O token não pode ser revogado antes de expirar** — caso um usuário seja excluído ou tenha seu perfil alterado no banco `identidade.db`, ele continuará com acesso válido até o vencimento do timestamp `exp` (24 horas). Além disso, o vazamento da `JWT_SECRET` comprometeria a assinatura de todos os serviços simultaneamente.
+
+---
+
 ## ADR-003: Banco por Serviço e Referência por ID
 
 ### Status
@@ -43,6 +46,8 @@ Cada microsserviço de domínio do EventHub (`ms-eventos`, `ms-inscricoes`, `ms-
 ### Consequências
 - **Positivas:** cada serviço evolui o próprio esquema sozinho; a validação pública do certificado e a consulta de uma atividade funcionam sem chamar outros serviços; os bancos podem ser apagados e recriados por serviço (`docker compose down -v`).
 - **Negativas / Riscos:** os dados copiados podem ficar desatualizados — se o palestrante mudar o nome na Identidade, a atividade e os certificados já emitidos continuam com o nome antigo. Também não há integridade referencial entre bancos: um `atividade_id` pode apontar para uma atividade que não existe mais, e quem consulta precisa tratar o `404`.
+
+---
 
 ## ADR-006: Atividade como Unidade de Inscrição, Presença e Certificado
 
@@ -67,3 +72,31 @@ Na primeira versão, a inscrição, a presença e o certificado eram ligados ao 
 ### Consequências
 - **Positivas:** o modelo corresponde ao que o campus faz hoje; o certificado sai com a carga horária real de cada atividade; as regras de vagas e encerramento ficam por atividade.
 - **Negativas / Riscos:** `GET /atividades/{id}` vira dependência de quase todos os fluxos — se o `ms-eventos` cair, inscrição, presença, encerramento e materiais param (respondem `503`). Não há certificado do evento inteiro, que fica como melhoria futura.
+
+---
+
+## ADR-010: Interface Web SPA em React com Proxy Reverso em Mesma Origem (`/api`)
+
+### Status
+Aceito
+
+### Contexto
+O EventHub expõe suas funcionalidades por meio de um API Gateway na porta `5000`, responsável por validar tokens JWT e rotear requisições para os serviços internos. Para atender aos diferentes perfis de acesso (`admin`, `organizador`, `participante` e visitantes públicos na validação de certificados) e permitir o desenvolvimento paralelo da equipe em uma única interface web, era necessário definir a arquitetura do front-end e a estratégia de comunicação com o Gateway sem introduzir bloqueios de CORS (*Cross-Origin Resource Sharing*) nos microsserviços.
+
+### Decisão
+Construir a interface web como uma **SPA (Single Page Application)** na pasta `web/` utilizando **React**, **Vite** e **React Router (`react-router-dom`)**, estilizada com **Pico.css**, adotando proxy reverso sob o prefixo `/api` para manter todas as chamadas na mesma origem:
+
+1. **Roteamento e Controle de Acesso no Cliente:** o `App.jsx` centraliza as rotas da aplicação e utiliza o componente `Protegida` para restringir telas por perfil (`papel`) lido do payload do JWT armazenado em `localStorage`, complementando a segurança aplicada no servidor.
+2. **Cliente HTTP Único (`api.js`):** todas as requisições partem de uma função centralizada que injeta automaticamente o cabeçalho `Authorization: Bearer <token>`, trata respostas `401` encerrando a sessão e prefixa os caminhos com `/api`.
+3. **Proxy em Mesma Origem:**
+   - **Em desenvolvimento:** o servidor do Vite (`vite.config.js`, porta `5173`) intercepta chamadas para `/api/*`, remove o prefixo `/api` e encaminha ao API Gateway (`http://localhost:5000`).
+   - **Em produção (Docker Compose):** um contêiner **Nginx** (`web`, porta `3000`) serve os arquivos estáticos compilados (`dist/`) e atua como proxy reverso de `/api/` para `http://gateway:5000/`.
+
+### Alternativas Consideradas
+- **Páginas HTML/JavaScript estáticas separadas sem bundler:** descartada por exigir duplicação da barra de navegação e da lógica de verificação de sessão em múltiplos arquivos HTML, além de dificultar o trabalho simultâneo dos integrantes da equipe.
+- **Chamadas diretas do navegador para `http://localhost:5000` com headers CORS no back-end:** descartada por acoplar regras de origem HTTP ao API Gateway e aos microsserviços Python e por exigir URLs fixas diferentes entre o ambiente local e o Docker.
+- **Templates server-side (Jinja2) renderizados pelo Flask:** descartada por misturar responsabilidade de apresentação ao API Gateway, quebrando o princípio de mantê-lo leve e focado apenas em roteamento e autenticação.
+
+### Consequências
+- **Positivas:** Elimina completamente erros de CORS sem alterar o código do back-end; permite navegação fluida sem recarregamento de página; isola cada tela em componentes `.jsx` independentes para desenvolvimento paralelo; entrega um artefato final leve servido pelo Nginx no Docker Compose.
+- **Negativas / Riscos:** Exige etapa de build (`npm run build` / Node.js) durante a construção da imagem Docker; como a proteção de rotas no React (`Protegida.jsx`) atua apenas na experiência de navegação, a segurança real permanece dependente da validação do token e do `@requer_papel` no back-end.
