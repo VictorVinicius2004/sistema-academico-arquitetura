@@ -51,15 +51,15 @@ def criar_tabela():
         INSERT OR IGNORE INTO eventos
         (id, titulo, descricao, data, local, status, organizador_id)
         VALUES (1, 'Semana de SI', 'Semana de Sistemas de Informação do IFNMG Campus Almenara',
-                '2027-10-20', 'IFNMG - Campus Almenara', 'aprovado', 2)
+                '2027-10-20', 'Auditório', 'aprovado', 2)
     """)
 
     conexao.execute("""
         INSERT OR IGNORE INTO atividades
         (id, evento_id, titulo, tipo, inicio, fim, carga_horaria, vagas,
          palestrante_id, palestrante_nome, palestrante_email, status)
-        VALUES (1, 1, 'Introdução a DevOps', 'palestra', '2027-10-20T19:00:00',
-                '2027-10-20T20:30:00', 90, 40, 4, 'Ana Palestrante',
+        VALUES (1, 1, 'Introdução a DevOps', 'palestra', '2027-10-20T14:00:00',
+                '2027-10-20T15:30:00', 90, 40, 4, 'Ana Palestrante',
                 'ana@exemplo.com', 'aberta')
     """)
 
