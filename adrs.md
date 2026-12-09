@@ -26,6 +26,55 @@ Adotar tokens JWT (JSON Web Token) assinados com o algoritmo simétrico **HS256*
 
 ---
 
+## ADR-003: Banco por Serviço e Referência por ID
+
+### Status
+Aceito
+
+### Contexto
+Cada microsserviço de domínio do EventHub (`ms-eventos`, `ms-inscricoes`, `ms-certificados` e `ms-materiais`) precisa guardar seus próprios dados, mas várias telas e documentos mostram informações que pertencem a outro serviço. O certificado, por exemplo, exibe o nome do participante (Identidade), o título da atividade e o título do evento (`ms-eventos`). Era preciso decidir como esses dados seriam compartilhados sem acoplar os serviços pelo banco.
+
+### Decisão
+1. **Um banco SQLite por serviço:** nenhum serviço lê ou escreve no banco de outro. O acesso aos dados alheios é feito só pela API HTTP do dono.
+2. **Referência por ID:** um serviço guarda apenas o ID do registro de outro serviço (por exemplo, `organizador_id` e `palestrante_id` no `ms-eventos`, `atividade_id` no `ms-inscricoes`), sem chave estrangeira entre bancos.
+3. **Cópia no momento do registro:** dados que precisam aparecer depois são copiados quando o registro nasce. A atividade grava `palestrante_nome` e `palestrante_email` buscados na Identidade; a inscrição grava `nome` e `email` do token; o certificado grava `nome`, `atividade_titulo` e `evento_titulo` no encerramento.
+
+### Alternativas Consideradas
+- **Banco único compartilhado:** descartado por acoplar todos os serviços ao mesmo esquema; uma mudança de tabela quebraria serviços de outros integrantes e contraria o princípio de autonomia dos microsserviços.
+- **Buscar os dados no dono a cada leitura:** descartado porque a página do certificado e a validação pública dependeriam de três serviços no ar ao mesmo tempo, além de multiplicar chamadas de rede.
+
+### Consequências
+- **Positivas:** cada serviço evolui o próprio esquema sozinho; a validação pública do certificado e a consulta de uma atividade funcionam sem chamar outros serviços; os bancos podem ser apagados e recriados por serviço (`docker compose down -v`).
+- **Negativas / Riscos:** os dados copiados podem ficar desatualizados — se o palestrante mudar o nome na Identidade, a atividade e os certificados já emitidos continuam com o nome antigo. Também não há integridade referencial entre bancos: um `atividade_id` pode apontar para uma atividade que não existe mais, e quem consulta precisa tratar o `404`.
+
+---
+
+## ADR-006: Atividade como Unidade de Inscrição, Presença e Certificado
+
+### Status
+Aceito
+
+### Contexto
+Na primeira versão, a inscrição, a presença e o certificado eram ligados ao evento inteiro. A entrevista com a professora Suzane mostrou que, no Campus Almenara, um mesmo evento mistura formatos (palestra, minicurso, gincana, roda de conversa), cada um com horário, palestrante e carga horária próprios, e que no Pharus o participante se inscreve em cada atividade separadamente.
+
+### Decisão
+1. **O evento agrupa atividades:** o `ms-eventos` ganha a tabela `atividades`, com `evento_id`, `tipo` (`palestra`, `minicurso`, `gincana`, `roda_de_conversa`, `outro`), `inicio`, `fim`, `carga_horaria` em minutos, `vagas` (nulo = sem limite), o palestrante e o `status` (`aberta` ou `encerrada`).
+2. **A atividade é a unidade do ciclo:** a inscrição (`ms-inscricoes`), a presença (campo `presente` da inscrição) e o certificado (`ms-certificados`) passam a referenciar `atividade_id`. O `evento_id` fica na inscrição só para consultas.
+3. **Um palestrante por atividade:** o organizador informa o e-mail; o `ms-eventos` busca o usuário na Identidade (`GET /usuarios?email=`) e recusa com `422` se não houver cadastro. Palestrante não é papel do JWT, é o usuário gravado em `palestrante_id`.
+4. **Só o dono do evento** (`organizador_id` igual ao `sub` do token) cria atividades e encerra a atividade (`PATCH /atividades/{id}/status`).
+5. **Contrato único da atividade:** `GET /atividades/{id}` devolve a atividade com o palestrante e os dados do evento (`titulo`, `status`, `local`, `organizador_id`), usado pelo Orquestrador, `ms-inscricoes` e `ms-materiais` para conferir permissões e status.
+
+### Alternativas Consideradas
+- **Manter a inscrição por evento:** descartado porque não representa eventos com várias atividades e não permite carga horária e certificado por atividade.
+- **Atividade como microsserviço separado:** descartado porque atividade e evento mudam juntos e compartilham a regra do dono; separar exigiria mais uma chamada de rede em todas as verificações.
+- **Vários palestrantes por atividade:** descartado pelo prazo; exigiria uma tabela extra e mudaria o formato do contrato usado por três serviços.
+
+### Consequências
+- **Positivas:** o modelo corresponde ao que o campus faz hoje; o certificado sai com a carga horária real de cada atividade; as regras de vagas e encerramento ficam por atividade.
+- **Negativas / Riscos:** `GET /atividades/{id}` vira dependência de quase todos os fluxos — se o `ms-eventos` cair, inscrição, presença, encerramento e materiais param (respondem `503`). Não há certificado do evento inteiro, que fica como melhoria futura.
+
+---
+
 ## ADR-010: Interface Web SPA em React com Proxy Reverso em Mesma Origem (`/api`)
 
 ### Status
