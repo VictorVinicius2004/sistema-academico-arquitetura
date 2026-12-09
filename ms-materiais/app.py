@@ -1,6 +1,6 @@
-# ms-materiais: links de material (slides, repositório) de cada atividade.
-# O palestrante cadastra; só quem tem certificado da atividade (ou o próprio palestrante) lê.
-# Com SIMULADO=1 ele finge as respostas do ms-eventos e do ms-certificados.
+# ms-materiais: links de material de cada atividade.
+# Guarda o material só até o encerramento: o Orquestrador envia os links aos presentes e apaga.
+# Com SIMULADO=1 finge o ms-eventos.
 import os
 import sys
 import sqlite3
@@ -19,7 +19,6 @@ Swagger(app)
 
 DB_PATH = os.getenv("DB_PATH", os.path.join(os.path.dirname(os.path.abspath(__file__)), "materiais.db"))
 URL_EVENTOS = os.getenv("URL_EVENTOS", "http://localhost:5004")
-URL_CERTIFICADOS = os.getenv("URL_CERTIFICADOS", "http://localhost:5006")
 SIMULADO = os.getenv("SIMULADO") == "1"
 
 
@@ -55,30 +54,34 @@ def consultar(url):
 
 def buscar_atividade(atividade_id):
     if SIMULADO:
-        # 1 e 2 existem (palestrante = usuário 4), outra = 404
+        # 1 aberta, 2 encerrada; palestrante 4, organizador 2
         if atividade_id in (1, 2):
             return 200, {"id": atividade_id, "titulo": "Introdução a DevOps",
-                         "palestrante": {"id": 4, "nome": "Ana Palestrante", "email": "ana@exemplo.com"}}
+                         "status": "aberta" if atividade_id == 1 else "encerrada",
+                         "palestrante": {"id": 4, "nome": "Ana Palestrante", "email": "ana@exemplo.com"},
+                         "evento": {"titulo": "Semana de SI", "status": "aprovado", "organizador_id": 2}}
         return 404, {"erro": "atividade não encontrada"}
     return consultar(f"{URL_EVENTOS}/atividades/{atividade_id}")
 
 
-def buscar_meus_certificados():
-    if SIMULADO:
-        # o participante 3 (Eric) tem certificado só da atividade 1
-        if g.usuario["sub"] == "3":
-            return 200, [{"codigo": "EH-SIMULADO", "atividade_id": 1, "tipo": "participante"}]
-        return 200, []
-    return consultar(f"{URL_CERTIFICADOS}/certificados/meus")
+def e_palestrante(atividade):
+    palestrante = atividade.get("palestrante") or {}
+    return palestrante.get("id") == int(g.usuario["sub"])
 
 
-def e_palestrante(atividade_id):
-    """Devolve (status, bool). status != 200 vem do ms-eventos (404) ou é falha (503)."""
+def e_dono(atividade):
+    evento = atividade.get("evento") or {}
+    return evento.get("organizador_id") == int(g.usuario["sub"])
+
+
+def carregar_atividade(atividade_id):
+    # devolve (atividade, None) ou (None, resposta de erro)
     status, atividade = buscar_atividade(atividade_id)
+    if status == 404:
+        return None, (jsonify({"erro": "atividade não encontrada"}), 404)
     if status != 200:
-        return status, False
-    palestrante = (atividade or {}).get("palestrante") or {}
-    return 200, palestrante.get("id") == int(g.usuario["sub"])
+        return None, (jsonify({"erro": "serviço de eventos indisponível"}), 503)
+    return atividade, None
 
 
 @app.get("/health")
@@ -120,7 +123,7 @@ def criar_material():
       201:
         description: Material criado (id, atividade_id, titulo, link, enviado_por, enviado_em)
       400:
-        description: Campo faltando ou link sem https://
+        description: Campo faltando, link sem https:// ou atividade já encerrada
       401:
         description: Token ausente, inválido ou expirado
       403:
@@ -140,13 +143,13 @@ def criar_material():
     if not link.startswith("https://"):
         return jsonify({"erro": "o link precisa começar com https://"}), 400
 
-    status, palestrante = e_palestrante(atividade_id)
-    if status == 404:
-        return jsonify({"erro": "atividade não encontrada"}), 404
-    if status != 200:
-        return jsonify({"erro": "serviço de eventos indisponível"}), 503
-    if not palestrante:
+    atividade, erro = carregar_atividade(atividade_id)
+    if erro:
+        return erro
+    if not e_palestrante(atividade):
         return jsonify({"erro": "só o palestrante da atividade envia material"}), 403
+    if atividade.get("status") == "encerrada":
+        return jsonify({"erro": "atividade já encerrada"}), 400
 
     agora = datetime.now(timezone.utc).isoformat(timespec="seconds")
     with get_db() as conn:
@@ -162,7 +165,7 @@ def criar_material():
 @requer_papel()
 def listar_materiais():
     """
-    Lista os materiais de uma atividade (palestrante ou quem tem certificado dela)
+    Lista os materiais de uma atividade (palestrante ou organizador dono do evento)
     ---
     tags:
       - Materiais
@@ -185,32 +188,73 @@ def listar_materiais():
       401:
         description: Token ausente, inválido ou expirado
       403:
-        description: Material disponível só para quem participou
+        description: Não é o palestrante nem o organizador dono do evento
       404:
         description: Atividade não encontrada
       503:
-        description: ms-eventos ou ms-certificados fora do ar
+        description: ms-eventos fora do ar
     """
     atividade_id = request.args.get("atividade_id", type=int)
     if atividade_id is None:
         return jsonify({"erro": "parâmetro atividade_id é obrigatório"}), 400
 
-    status, palestrante = e_palestrante(atividade_id)
-    if status == 404:
-        return jsonify({"erro": "atividade não encontrada"}), 404
-    if status != 200:
-        return jsonify({"erro": "serviço de eventos indisponível"}), 503
-
-    if not palestrante:
-        status, certificados = buscar_meus_certificados()
-        if status != 200 or not isinstance(certificados, list):
-            return jsonify({"erro": "serviço de certificados indisponível"}), 503
-        if not any(c.get("atividade_id") == atividade_id for c in certificados):
-            return jsonify({"erro": "material disponível só para quem participou"}), 403
+    atividade, erro = carregar_atividade(atividade_id)
+    if erro:
+        return erro
+    if not (e_palestrante(atividade) or e_dono(atividade)):
+        return jsonify({"erro": "o material é enviado por e-mail aos presentes no encerramento"}), 403
 
     with get_db() as conn:
         linhas = conn.execute("SELECT * FROM materiais WHERE atividade_id = ? ORDER BY id", (atividade_id,)).fetchall()
     return jsonify([dict(l) for l in linhas]), 200
+
+
+@app.delete("/materiais")
+@requer_papel("organizador")
+def apagar_materiais_da_atividade():
+    """
+    Apaga o material da atividade (usado pelo Orquestrador no encerramento)
+    ---
+    tags:
+      - Materiais
+    parameters:
+      - in: header
+        name: Authorization
+        type: string
+        required: true
+        description: Bearer <token do organizador dono do evento>
+      - in: query
+        name: atividade_id
+        type: integer
+        required: true
+        example: 1
+    responses:
+      204:
+        description: Material apagado
+      400:
+        description: Parâmetro atividade_id ausente ou inválido
+      401:
+        description: Token ausente, inválido ou expirado
+      403:
+        description: Não é organizador ou não é o dono do evento
+      404:
+        description: Atividade não encontrada
+      503:
+        description: ms-eventos fora do ar
+    """
+    atividade_id = request.args.get("atividade_id", type=int)
+    if atividade_id is None:
+        return jsonify({"erro": "parâmetro atividade_id é obrigatório"}), 400
+
+    atividade, erro = carregar_atividade(atividade_id)
+    if erro:
+        return erro
+    if not e_dono(atividade):
+        return jsonify({"erro": "só o organizador do evento apaga o material da atividade"}), 403
+
+    with get_db() as conn:
+        conn.execute("DELETE FROM materiais WHERE atividade_id = ?", (atividade_id,))
+    return "", 204
 
 
 @app.delete("/materiais/<int:id>")
