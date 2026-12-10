@@ -75,6 +75,31 @@ Na primeira versão, a inscrição, a presença e o certificado eram ligados ao 
 
 ---
 
+## ADR-007: Presença como Campo da Inscrição, Marcada por Lista de Chamada
+
+### Status
+Aceito
+
+### Contexto
+O certificado só deve ser emitido para quem compareceu à atividade, então o sistema precisa registrar a presença de cada inscrito. Era preciso decidir onde guardar essa informação, quem a registra e de que forma, considerando que o Orquestrador precisa obter a lista de presentes no encerramento e que, no Campus Almenara, a chamada costuma ser feita pelo próprio organizador durante a atividade.
+
+### Decisão
+1. **Campo na inscrição:** a presença é a coluna `presente` (0 ou 1) da tabela `inscricoes` do `ms-inscricoes`, ao lado de `status`. Como a inscrição é única por `(atividade_id, usuario_id)`, cada pessoa tem no máximo uma presença por atividade.
+2. **Lista de chamada:** o organizador dono do evento abre a tela Lista de chamada, que lista as inscrições `ativa` da atividade (`GET /inscricoes?atividade_id=`), e marca cada presente com `PATCH /inscricoes/{id}/presenca`. A operação é idempotente: marcar de novo não é erro.
+3. **Regras de permissão e estado:** o `ms-inscricoes` confere o dono do evento consultando a atividade no `ms-eventos` (contrato 5.1) e recusa com `400` a marcação de presença e o cancelamento depois que a atividade foi encerrada.
+4. **Uso no encerramento:** o Orquestrador busca só os presentes com `GET /inscricoes?atividade_id=&presente=1` e emite os certificados para eles.
+
+### Alternativas Consideradas
+- **Tabela ou microsserviço de presença separado:** descartado porque a presença não existe sem a inscrição; separar exigiria mais uma chamada entre serviços e manter dois registros consistentes para o mesmo par pessoa/atividade.
+- **Check-in feito pelo participante (QR Code ou código da atividade):** descartado por exigir geração e validação de códigos, celular com câmera e conexão na sala, e por permitir que alguém repasse o código a quem não compareceu.
+- **Presença registrada no evento inteiro:** descartado pela ADR-006, já que a carga horária e o certificado são por atividade.
+
+### Consequências
+- **Positivas:** o modelo é simples (uma coluna e uma rota); a lista de presentes sai de uma única consulta ao próprio banco; marcar presença de novo não causa erro, o que tolera clique duplo e nova tentativa após falha de rede.
+- **Negativas / Riscos:** a presença depende da atenção do organizador, sem prova de que a pessoa esteve na sala; não há como desmarcar uma presença lançada por engano pela interface; e, como a regra do dono consulta o `ms-eventos`, a lista de chamada fica indisponível (`503`) quando esse serviço está fora do ar.
+
+---
+
 ## ADR-010: Interface Web SPA em React com Proxy Reverso em Mesma Origem (`/api`)
 
 ### Status
