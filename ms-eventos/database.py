@@ -28,6 +28,41 @@ def criar_tabela():
         )
     """)
 
+    # Atividades de cada evento (arquitetura, seção 2.6 / ADR-006)
+    conexao.execute("""
+        CREATE TABLE IF NOT EXISTS atividades (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            evento_id INTEGER NOT NULL,
+            titulo TEXT NOT NULL,
+            tipo TEXT NOT NULL,
+            inicio TEXT NOT NULL,
+            fim TEXT NOT NULL,
+            carga_horaria INTEGER NOT NULL,
+            vagas INTEGER,
+            palestrante_id INTEGER NOT NULL,
+            palestrante_nome TEXT NOT NULL,
+            palestrante_email TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'aberta'
+        )
+    """)
+
+    # Seed de demonstração (contrato 2.1), com IDs fixos
+    conexao.execute("""
+        INSERT OR IGNORE INTO eventos
+        (id, titulo, descricao, data, local, status, organizador_id)
+        VALUES (1, 'Semana de SI', 'Semana de Sistemas de Informação do IFNMG Campus Almenara',
+                '2027-10-20', 'Auditório', 'aprovado', 2)
+    """)
+
+    conexao.execute("""
+        INSERT OR IGNORE INTO atividades
+        (id, evento_id, titulo, tipo, inicio, fim, carga_horaria, vagas,
+         palestrante_id, palestrante_nome, palestrante_email, status)
+        VALUES (1, 1, 'Introdução a DevOps', 'palestra', '2027-10-20T14:00:00',
+                '2027-10-20T15:30:00', 90, 40, 4, 'Ana Palestrante',
+                'ana@exemplo.com', 'aberta')
+    """)
+
     conexao.commit()
     conexao.close()
 
