@@ -100,3 +100,30 @@ Construir a interface web como uma **SPA (Single Page Application)** na pasta `w
 ### Consequências
 - **Positivas:** Elimina completamente erros de CORS sem alterar o código do back-end; permite navegação fluida sem recarregamento de página; isola cada tela em componentes `.jsx` independentes para desenvolvimento paralelo; entrega um artefato final leve servido pelo Nginx no Docker Compose.
 - **Negativas / Riscos:** Exige etapa de build (`npm run build` / Node.js) durante a construção da imagem Docker; como a proteção de rotas no React (`Protegida.jsx`) atua apenas na experiência de navegação, a segurança real permanece dependente da validação do token e do `@requer_papel` no back-end.
+
+---
+
+## ADR-011: Certificado como Página da Interface
+
+### Status
+Aceito
+
+### Contexto
+Na versão simplificada do EventHub, os certificados deixam de ser pedidos pelo participante e passam a nascer só no encerramento da atividade: o Orquestrador chama `POST /certificados/lote` com os presentes (tipo `participante`) e o palestrante (tipo `palestrante`). O participante precisa ver, imprimir e guardar o certificado, e qualquer pessoa precisa conseguir conferir se ele é verdadeiro. O prazo do projeto é de cerca de uma semana, e a arquitetura completa previa gerar um PDF no servidor com `reportlab` e guardá-lo num volume de arquivos.
+
+### Decisão
+O certificado é uma **página da interface web**, e não um arquivo gerado no servidor.
+
+1. **Dados:** o `ms-certificados` guarda só os dados do certificado (código, nome, tipo, títulos da atividade e do evento, carga horária e datas). Os títulos e o nome são copiados no momento da emissão (ADR-003), para que a página e a validação não precisem chamar outros serviços.
+2. **Página:** a rota `/certificado/{codigo}` da interface busca `GET /certificados/{codigo}` (só o dono do certificado recebe os dados; outra pessoa recebe `403`) e monta o texto do contrato (seção 8.4). O botão "Imprimir / salvar PDF" chama `window.print()`, e um CSS `@media print` esconde o menu e os botões.
+3. **Validação pública:** o rodapé traz o código e o endereço `/validar/{codigo}`. A rota `GET /certificados/validar/{codigo}` é pública (o API Gateway não exige token) e não devolve e-mail nem IDs.
+4. **Código:** `EH-` seguido de 8 letras maiúsculas e dígitos sorteados com `secrets.choice`. O certificado é único por (`usuario_id`, `atividade_id`, `tipo`), então repetir o encerramento devolve o certificado existente em `ja_existiam` em vez de criar outro (ADR-008).
+
+### Alternativas Consideradas
+- **PDF gerado no servidor (`reportlab`):** descartada para o prazo atual. Exigiria biblioteca de PDF, volume de arquivos no Docker, rota de download com `Content-Disposition` no Gateway e download por `fetch` com token na interface. O navegador já gera um PDF fiel ao que está na tela.
+- **PDF enviado por e-mail no encerramento:** descartada porque a Notificação continua por HTTP e só escreve no log (ADR-004), sem anexos.
+- **Certificado sem página, só com o código de validação:** descartada porque o participante precisa de um documento para imprimir e apresentar.
+
+### Consequências
+- **Positivas:** o `ms-certificados` fica sem dependências (não chama outros serviços e não guarda arquivos); a emissão em lote é rápida, porque só grava linhas no SQLite; o layout do certificado pode mudar sem reemitir nada, já que a página é montada a partir dos dados.
+- **Negativas / Riscos:** o PDF depende do navegador e da impressora de quem imprime, então a aparência pode variar um pouco. O documento não tem assinatura digital: a prova de autenticidade é a validação pública pelo código. Como registrado no contrato (seção 8.1), qualquer `organizador` consegue chamar `POST /certificados/lote` direto, sem passar pelo encerramento; isso fica como risco aceito para o escopo do projeto.
