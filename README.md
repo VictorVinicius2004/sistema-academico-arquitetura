@@ -35,7 +35,7 @@ O **EventHub** é um sistema distribuído baseado em arquitetura híbrida (SOA e
    ```
 
 2. **Configuração de ambiente (`JWT_SECRET`):**
-   Todos os 7 serviços compartilham a mesma chave secreta `JWT_SECRET` (com 32 ou mais caracteres) para assinatura e validação dos tokens JWT. Essa variável já vem configurada no arquivo `docker-compose.yml` para execução imediata em ambiente de desenvolvimento.
+   Todos os 8 serviços do back-end compartilham a mesma chave secreta `JWT_SECRET` (com 32 ou mais caracteres) para assinatura e validação dos tokens JWT. Essa variável já vem configurada no arquivo `docker-compose.yml` para execução imediata em ambiente de desenvolvimento.
 
 3. **Suba toda a arquitetura com Docker Compose:**
 
@@ -45,16 +45,51 @@ O **EventHub** é um sistema distribuído baseado em arquitetura híbrida (SOA e
 
    *(Para executar os contêineres em segundo plano, utilize `docker compose up --build -d`.)*
 
-4. **Verifique os serviços de entrada:**
-
-   * **API Gateway:** `http://localhost:5000` (ponto único de acesso para os clientes)
-   * **Serviço de Identidade:** `http://localhost:5001`
+4. **Acesse a interface web:** `http://localhost:8080`. O Nginx serve a interface e repassa as chamadas de `/api` ao API Gateway.
 
 5. **Para encerrar e remover os contêineres:**
 
    ```bash
    docker compose down
    ```
+
+   Para apagar também os bancos e começar do zero (necessário quando uma tabela muda):
+
+   ```bash
+   docker compose down -v
+   ```
+
+6. **Para ver os "e-mails" enviados** (confirmação de inscrição, certificado e material), que a Notificação escreve no log:
+
+   ```bash
+   docker compose logs -f notificacao
+   ```
+
+### Serviços e portas
+
+A documentação Swagger de cada serviço do back-end fica em `http://localhost:<porta>/apidocs`.
+
+| Serviço | Porta | Responsabilidade |
+|:------- |:----- |:---------------- |
+| `web` (Nginx) | `8080` | Interface web (React) e proxy de `/api` para o Gateway |
+| `gateway` | `5000` | Ponto único de entrada e validação do JWT |
+| `identidade` | `5001` | Cadastro, login e usuários |
+| `notificacao` | `5002` | Avisos por e-mail (simulados no log) |
+| `orquestrador` | `5003` | Inscrição e encerramento da atividade |
+| `ms-eventos` | `5004` | Eventos e atividades |
+| `ms-inscricoes` | `5005` | Inscrições e presença |
+| `ms-certificados` | `5006` | Certificados e validação pública |
+| `ms-materiais` | `5007` | Links de material da atividade, guardados até o encerramento |
+
+### Usuários de demonstração
+
+| Nome | E-mail | Senha | Papel |
+|:---- |:------ |:----- |:----- |
+| Carlos Admin | `admin@ifnmg.edu.br` | `121345` | `admin` |
+| André Organizador | `andre@ifnmg.edu.br` | `andrezinho` | `organizador` |
+| Eric | `eric@ifnmg.edu.br` | `80028922` | `participante` |
+| Ana Palestrante | `ana@exemplo.com` | `ana12345` | `participante` |
+| Pâmella | `pamella@ifnmg.edu.br` | `pamella123` | `participante` |
 
 ---
 
@@ -136,11 +171,20 @@ Na primeira inicialização, o serviço cria automaticamente três usuários pad
 
 ---
 
-## 5. Endpoints (Gateway e Identidade)
+## 5. Endpoints principais
 
 | Serviço / Porta       | Método | Rota          | Descrição                                                     | Quem acessa                 |
 |:--------------------- |:------ |:------------- |:------------------------------------------------------------- |:--------------------------- |
 | API Gateway (`:5000`) | `ANY`  | `/<prefixo>`  | Valida o JWT e encaminha a requisição para o serviço correto. | Autenticados (exceto login) |
+| Identidade (`:5001`)  | `POST` | `/auth/cadastro` | Cadastro público de participante.                       | Público (sem token)         |
 | Identidade (`:5001`)  | `POST` | `/auth/login` | Valida e-mail e senha e devolve o token JWT.                  | Público (sem token)         |
 | Identidade (`:5001`)  | `POST` | `/usuarios`   | Cadastra um novo usuário no sistema.                          | `admin`                     |
 | Identidade (`:5001`)  | `GET`  | `/usuarios`   | Lista todos os usuários cadastrados.                          | `admin`                     |
+| Orquestrador (`:5003`) | `POST` | `/inscricoes` | Inscreve na atividade e envia a confirmação. | `participante` |
+| Orquestrador (`:5003`) | `POST` | `/encerramentos` | Encerra a atividade, emite os certificados dos presentes e do palestrante e envia o material. | `organizador` dono do evento |
+| ms-materiais (`:5007`) | `POST` | `/materiais` | Cadastra um link de material da atividade. | palestrante da atividade |
+| ms-materiais (`:5007`) | `GET` | `/materiais?atividade_id=` | Lista os materiais da atividade. | palestrante ou organizador dono |
+| ms-materiais (`:5007`) | `DELETE` | `/materiais/{id}` | Apaga um material. | quem enviou |
+| ms-materiais (`:5007`) | `DELETE` | `/materiais?atividade_id=` | Apaga o material da atividade (usado no encerramento). | `organizador` dono do evento |
+
+As demais rotas de cada serviço estão no Swagger (`/apidocs`) e no `contratos.md`.

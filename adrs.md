@@ -49,6 +49,53 @@ Cada microsserviço de domínio do EventHub (`ms-eventos`, `ms-inscricoes`, `ms-
 
 ---
 
+## ADR-004: Notificação Síncrona e Tolerante a Falha
+
+### Status
+Aceito
+
+### Contexto
+A inscrição e o encerramento da atividade precisam avisar as pessoas: a confirmação da inscrição, o código do certificado e o link do material. O aviso é importante para o usuário, mas não faz parte da regra de negócio: uma inscrição gravada continua válida mesmo que o e-mail não saia. Era preciso decidir como o Orquestrador chama o Serviço de Notificação e o que fazer quando ele está fora do ar.
+
+### Decisão
+1. **Chamada HTTP síncrona:** o Orquestrador chama `POST /notificacoes` com `timeout=5`, repassando o token de quem iniciou o fluxo.
+2. **Depois de gravar:** o aviso só é enviado depois que a inscrição foi criada ou que os certificados foram emitidos e a atividade foi encerrada.
+3. **Tentativa única e sem desfazer nada:** se a Notificação não responder, o fluxo segue. A resposta informa o que aconteceu: `notificado: false` na inscrição; `notificados` e `materiais_pendentes` no encerramento.
+4. **E-mail simulado:** a Notificação escreve a mensagem no log (`docker compose logs notificacao`), sem servidor SMTP.
+
+### Alternativas Consideradas
+- **Fila de mensagens (RabbitMQ):** descartada porque seria mais um serviço para configurar e operar num projeto de uma semana. A fila garantiria a entrega com novas tentativas, mas nenhum fluxo do EventHub precisa dessa garantia.
+- **Desfazer a operação quando a Notificação falha:** descartada porque um serviço de apoio fora do ar impediria o participante de se inscrever.
+
+### Consequências
+- **Positivas:** a falha da Notificação não derruba a inscrição nem o encerramento, o que se demonstra com `docker compose stop notificacao`. O fluxo é fácil de seguir e de explicar, sem componentes extras.
+- **Negativas / Riscos:** um aviso perdido não é reenviado automaticamente. A exceção é o material: se algum aviso com os links falhar, ele não é apagado e volta a ser enviado no próximo encerramento (ADR-009). Como a chamada é síncrona, uma Notificação lenta atrasa a resposta em até 5 segundos.
+
+---
+
+## ADR-005: Escopo Reduzido e sem Integração com o Pharus
+
+### Status
+Aceito
+
+### Contexto
+A nova versão do EventHub para o Campus Almenara precisava ficar pronta em cerca de uma semana, com cinco integrantes, e agora com interface web. A entrevista com a professora Suzane mostrou que o campus usa o Pharus, o sistema da instituição, para as inscrições. Integrar com ele exigiria acesso a uma API externa que o grupo não controla.
+
+### Decisão
+1. **Sem integração com o Pharus:** o EventHub funciona sozinho, com cadastro, eventos, inscrições, presença, certificados e materiais próprios.
+2. **Foco no fluxo completo com interface:** a prioridade é o caminho do cadastro do organizador até o certificado e o envio do material, funcionando de ponta a ponta no navegador.
+3. **Fora do escopo:** envio real de e-mail (a Notificação escreve no log), PDF gerado no servidor (ADR-011), upload de arquivos (ADR-009), fila de mensagens (ADR-004) e vários palestrantes por atividade (ADR-006).
+
+### Alternativas Consideradas
+- **Integrar com o Pharus:** descartada pelo prazo e pela falta de acesso à API dele. Fica como melhoria futura.
+- **Implementar toda a arquitetura planejada:** descartada porque o grupo entregaria várias partes pela metade, sem nenhum fluxo funcionando por completo.
+
+### Consequências
+- **Positivas:** o sistema pode ser demonstrado inteiro com `docker compose up --build`, sem depender de serviços externos. Cada integrante teve uma parte possível de terminar no prazo.
+- **Negativas / Riscos:** no campus, as pessoas teriam inscrições em dois sistemas até haver uma integração. Os itens deixados de fora precisam ser feitos antes de um uso real, principalmente o envio de e-mail.
+
+---
+
 ## ADR-006: Atividade como Unidade de Inscrição, Presença e Certificado
 
 ### Status
@@ -97,6 +144,58 @@ O certificado só deve ser emitido para quem compareceu à atividade, então o s
 ### Consequências
 - **Positivas:** o modelo é simples (uma coluna e uma rota); a lista de presentes sai de uma única consulta ao próprio banco; marcar presença de novo não causa erro, o que tolera clique duplo e nova tentativa após falha de rede.
 - **Negativas / Riscos:** a presença depende da atenção do organizador, sem prova de que a pessoa esteve na sala; não há como desmarcar uma presença lançada por engano pela interface; e, como a regra do dono consulta o `ms-eventos`, a lista de chamada fica indisponível (`503`) quando esse serviço está fora do ar.
+
+---
+
+## ADR-008: Encerramento Repetível no Lugar de Saga
+
+### Status
+Aceito
+
+### Contexto
+O encerramento da atividade (`POST /encerramentos` no Orquestrador) passa por quatro serviços: busca a atividade e os presentes, emite os certificados em lote, marca a atividade como encerrada, envia os avisos e o material. Se um serviço cair no meio, parte dos passos já foi feita em outros bancos. Era preciso decidir como manter os dados consistentes sem uma transação entre serviços.
+
+### Decisão
+O encerramento pode ser **chamado de novo quantas vezes for preciso**, e cada passo aceita ser repetido sem efeito duplicado.
+
+1. **Ordem dos passos:** primeiro o que não pode faltar (certificados), depois a mudança de status da atividade e, por último, o que pode falhar sem prejuízo (avisos e material).
+2. **Certificados sem duplicar:** o `ms-certificados` tem `UNIQUE (usuario_id, atividade_id, tipo)`. Na repetição, quem já tinha certificado volta em `ja_existiam`, e só quem é novo recebe o aviso com o código.
+3. **Status repetível:** o `PATCH /atividades/{id}/status` com `encerrada` numa atividade já encerrada não é erro.
+4. **`503` com "tente de novo":** se um serviço dos passos 1 a 4 não responder, o Orquestrador devolve `503` com a mensagem "Tente encerrar de novo", e o organizador clica de novo.
+
+### Alternativas Consideradas
+- **Saga com compensação:** cada passo teria uma ação para desfazer (apagar certificados, reabrir a atividade). Descartada porque exigiria rotas de compensação em vários serviços e um registro do andamento da saga, e desfazer um certificado já emitido não faz sentido para o usuário.
+- **Transação distribuída (two-phase commit):** descartada porque cada serviço tem o próprio SQLite (ADR-003), e o protocolo seria complexo demais para o escopo.
+
+### Consequências
+- **Positivas:** não há código de compensação. Uma falha no meio é resolvida repetindo a mesma chamada, e o resultado final é o mesmo de uma execução sem falha.
+- **Negativas / Riscos:** entre a falha e a nova tentativa, os dados ficam parcialmente atualizados (por exemplo, certificados emitidos com a atividade ainda aberta). A consistência depende de o organizador repetir o encerramento, porque nada repete sozinho.
+
+---
+
+## ADR-009: Material como Link Temporário, Enviado aos Presentes no Encerramento
+
+### Status
+Aceito
+
+### Contexto
+O palestrante precisa entregar o material da atividade (slides, artigos, código) a quem participou. Era preciso decidir onde guardar o material, em que formato e como ele chega aos participantes.
+
+### Decisão
+1. **Microsserviço próprio:** o `ms-materiais` (porta `5007`, banco `materiais.db`) guarda o material. Ele consulta a atividade no `ms-eventos` para saber quem é o palestrante e o organizador dono do evento.
+2. **Link, não arquivo:** o material é um título e um link que começa com `https://` (Google Drive, GitHub, etc.). Só o palestrante cadastra ou apaga, pela tela Minhas palestras.
+3. **Guardado só até o encerramento:** no `POST /encerramentos`, o Orquestrador busca os links e os envia na mensagem de cada participante presente. Quando todos os avisos chegam, ele chama `DELETE /materiais?atividade_id=` e o material é apagado.
+4. **Acesso restrito antes do encerramento:** `GET /materiais` só responde ao palestrante e ao organizador dono do evento. O participante recebe o material pela mensagem, não pela interface. Depois do encerramento, não é possível cadastrar novos materiais.
+5. **Material pendente:** se o `ms-materiais` estiver fora ou algum aviso falhar, os certificados saem mesmo assim, o material não é apagado e a resposta traz `materiais_pendentes: true`. Um novo encerramento envia os links de novo a todos os presentes.
+
+### Alternativas Consideradas
+- **Upload de arquivo:** descartada porque exigiria volume de arquivos, limite de tamanho, download com token pelo Gateway e verificação do conteúdo enviado.
+- **Guardar o material no `ms-eventos`:** descartada porque misturaria duas responsabilidades e aumentaria o serviço do qual quase todos os fluxos já dependem (ADR-006).
+- **Material sempre disponível na página do certificado:** descartada porque obrigaria o EventHub a guardar e controlar o acesso ao material para sempre. O envio no encerramento entrega o material uma vez e libera o armazenamento.
+
+### Consequências
+- **Positivas:** o `ms-materiais` fica pequeno e sem arquivos. Só quem esteve presente recebe o material, e o armazenamento é liberado ao fim de cada atividade.
+- **Negativas / Riscos:** o EventHub não controla o link: se o palestrante apagar o arquivo no Drive, o link enviado deixa de funcionar. Quem perder a mensagem não consegue pegar o material de novo pelo sistema. Como a Notificação só escreve no log (ADR-004), na demonstração o "e-mail" com o material aparece em `docker compose logs notificacao`.
 
 ---
 
