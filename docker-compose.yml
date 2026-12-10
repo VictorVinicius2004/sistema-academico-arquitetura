@@ -110,14 +110,12 @@ services:
     volumes:
       - materiais_dados:/app/ms-materiais/data
 
-  # web: descomentar quando a pasta web/ do Eric (package.json, src/) chegar.
-  # Sem o package.json o build falha e trava o "docker compose up --build" inteiro.
-  # web:
-  #   build: ./web
-  #   ports:
-  #     - "8080:80"
-  #   depends_on:
-  #     - gateway
+  web:
+    build: ./web
+    ports:
+      - "8080:80"
+    depends_on:
+      - gateway
 
 volumes:
   eventos_dados:
